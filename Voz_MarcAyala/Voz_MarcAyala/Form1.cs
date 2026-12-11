@@ -1,27 +1,22 @@
-// Espacios de nombres necesarios
 using System;
-using System.Diagnostics;            // Process (abrir Notepad / navegador)
-using System.Drawing;                // Color
-using System.Globalization;          // CultureInfo
-using System.Linq;                   // FirstOrDefault
-using System.Speech.Recognition;     // SpeechRecognitionEngine, Grammar, Choices...
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Speech.Recognition;
 using System.Windows.Forms;
 
 namespace Voz_MarcAyala
 {
     public partial class Form1 : Form
     {
-        // Motor de reconocimiento y cultura (idioma) utilizada
         private SpeechRecognitionEngine _rec;
         private CultureInfo _culture;
 
-        // Por debajo de esta confianza el comando se ignora
         private const float UmbralConfianza = 0.60f;
 
-        // Indica si el motor está escuchando en este momento
         private bool _escuchando;
 
-        // Comandos que forman la gramática
         private static readonly string[] Comandos =
         {
             "hola",
@@ -49,7 +44,6 @@ namespace Voz_MarcAyala
 
             try
             {
-                // 1. Comprobar reconocedores instalados (preferimos es-ES)
                 var instalados = SpeechRecognitionEngine.InstalledRecognizers();
                 if (instalados.Count == 0)
                 {
@@ -66,18 +60,14 @@ namespace Voz_MarcAyala
                 _rec = new SpeechRecognitionEngine(info);
                 Log($"Reconocedor: {info.Name} ({_culture.Name})");
 
-                // 2. Crear gramática de comandos
                 var opciones = new Choices(Comandos);
                 var gb = new GrammarBuilder(opciones) { Culture = _culture };
                 var gramatica = new Grammar(gb) { Name = "Comandos" };
 
-                // 3. Cargar la gramática en el motor
                 _rec.LoadGrammar(gramatica);
 
-                // 4. Configurar el micrófono como fuente
                 _rec.SetInputToDefaultAudioDevice();
 
-                // Eventos del motor
                 _rec.SpeechRecognized += Rec_SpeechRecognized;
                 _rec.RecognizeCompleted += Rec_RecognizeCompleted;
 
@@ -86,7 +76,6 @@ namespace Voz_MarcAyala
             }
             catch (Exception ex)
             {
-                // Por ejemplo: no hay micrófono conectado
                 Log($"No se pudo inicializar el reconocedor: {ex.Message}", true);
             }
         }
@@ -97,7 +86,6 @@ namespace Voz_MarcAyala
 
             try
             {
-                // Reconocimiento asíncrono continuo (varias frases seguidas)
                 _rec.RecognizeAsync(RecognizeMode.Multiple);
                 _escuchando = true;
                 btnStart.Enabled = false;
@@ -114,7 +102,6 @@ namespace Voz_MarcAyala
         {
             if (_rec == null || !_escuchando) return;
 
-            // Termina la frase en curso y se detiene (lanza RecognizeCompleted)
             _rec.RecognizeAsyncStop();
             _escuchando = false;
             btnStop.Enabled = false;
@@ -141,7 +128,6 @@ namespace Voz_MarcAyala
 
             EnHiloUI(() =>
             {
-                // Filtrar por confianza
                 if (confianza < UmbralConfianza)
                 {
                     Log($"Ignorado: \"{texto}\" (confianza {confianza:P0} < {UmbralConfianza:P0})");
@@ -151,7 +137,6 @@ namespace Voz_MarcAyala
                 lblLast.Text = $"Último reconocido: {texto} ({confianza:P0})";
                 Log($"Comando: \"{texto}\" | Confianza: {confianza:P0}");
 
-                // Ejecutar la acción asociada
                 switch (texto)
                 {
                     case "hola":
@@ -165,7 +150,6 @@ namespace Voz_MarcAyala
 
                     case "salir":
                         StopRecognition();
-                        // Se cierra cuando termine este manejador
                         BeginInvoke(new Action(Close));
                         break;
 
@@ -196,7 +180,6 @@ namespace Voz_MarcAyala
         {
             try
             {
-                // UseShellExecute permite abrir una URL con el navegador por defecto
                 Process.Start(new ProcessStartInfo(destino) { UseShellExecute = true });
             }
             catch (Exception ex)
@@ -218,7 +201,6 @@ namespace Voz_MarcAyala
             }
             catch
             {
-                // Al cerrar la aplicación no importa si falla la liberación
             }
             finally
             {
@@ -226,7 +208,6 @@ namespace Voz_MarcAyala
             }
         }
 
-        // Los eventos del motor pueden llegar desde otro hilo: los pasamos al hilo de la UI
         private void EnHiloUI(Action accion)
         {
             if (IsDisposed) return;
@@ -239,7 +220,6 @@ namespace Voz_MarcAyala
 
         private void Log(string msg, bool isError = false)
         {
-            // El TextBox de WinForms necesita "\r\n" (Environment.NewLine) para saltar de línea
             string prefijo = isError ? "ERROR: " : "";
             txtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {prefijo}{msg}{Environment.NewLine}");
         }
